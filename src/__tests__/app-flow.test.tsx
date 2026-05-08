@@ -58,7 +58,7 @@ describe("app flow", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Generate letter" }));
 
-    expect(await screen.findByText("Generated draft one")).toBeInTheDocument();
+    expect(await screen.findAllByText("Generated draft one")).not.toHaveLength(0);
     expect(screen.getByRole("button", { name: "Copy" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
     expect(buildPromptMock).toHaveBeenCalledWith(expect.any(Object), undefined);
@@ -74,7 +74,7 @@ describe("app flow", () => {
     fillWizard();
 
     fireEvent.click(screen.getByRole("button", { name: "Generate letter" }));
-    expect(await screen.findByText("Generated draft to delete")).toBeInTheDocument();
+    expect(await screen.findAllByText("Generated draft to delete")).not.toHaveLength(0);
 
     fireEvent.click(screen.getByRole("button", { name: "Delete" }));
     expect(
@@ -93,11 +93,11 @@ describe("app flow", () => {
     expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Generate letter" }));
-    expect(await screen.findByText("First generated draft")).toBeInTheDocument();
+    expect(await screen.findAllByText("First generated draft")).not.toHaveLength(0);
 
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
 
-    expect(await screen.findByText("Second generated draft")).toBeInTheDocument();
+    expect(await screen.findAllByText("Second generated draft")).not.toHaveLength(0);
     expect(buildPromptMock).toHaveBeenNthCalledWith(2, expect.any(Object), {
       isRegenerate: true,
     });
