@@ -13,9 +13,9 @@ vi.mock("../services/promptBuilder", () => ({
   buildPrompt: buildPromptMock,
 }));
 
-vi.mock("../services/geminiClient", () => ({
+vi.mock("../services/mistralClient", () => ({
   GENERATION_FAILURE_MESSAGE: "500: Could not generate letter. Try again.",
-  generateLetterFromGemini: generateLetterMock,
+  generateLetterFromLlm: generateLetterMock,
 }));
 
 const fillWizard = (): void => {

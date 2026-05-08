@@ -12,7 +12,7 @@ import {
   incrementUsage,
   type UsageState as LimitUsageState,
 } from "./services/limitTracker";
-import { GENERATION_FAILURE_MESSAGE, generateLetterFromGemini } from "./services/geminiClient";
+import { GENERATION_FAILURE_MESSAGE, generateLetterFromLlm } from "./services/mistralClient";
 import { buildPrompt } from "./services/promptBuilder";
 import {
   addDraft,
@@ -101,7 +101,7 @@ function App() {
 
     try {
       const prompt = buildPrompt(input, isRegenerate ? { isRegenerate: true } : undefined);
-      const content = await generateLetterFromGemini(prompt);
+      const content = await generateLetterFromLlm(prompt);
 
       const nextDraft = {
         id: createDraftId(),

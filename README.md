@@ -1,6 +1,6 @@
 # Letter Generator
 
-A small React + TypeScript app that guides users through letter inputs, generates drafts with Gemini, and keeps the latest drafts in local storage.
+A small React + TypeScript app that guides users through letter inputs, generates drafts with Mistral, and keeps the latest drafts in local storage.
 
 ## Setup
 
@@ -10,10 +10,13 @@ A small React + TypeScript app that guides users through letter inputs, generate
 npm install
 ```
 
-2. Add your Gemini API key in a `.env` file at the project root:
+2. Configure Mistral in a `.env` file at the project root:
 
 ```bash
-VITE_GEMINI_API_KEY=your_key_here
+VITE_MISTRAL_API_KEY=your_mistral_key_here
+VITE_MISTRAL_MODEL=mistral-small-latest
+# Optional base URL override (for Codestral, etc.)
+# VITE_MISTRAL_BASE_URL=https://api.mistral.ai
 ```
 
 3. Start the app:
@@ -30,7 +33,7 @@ npm run dev
 - Generation calls are limited to 3 attempts per day across both `Generate letter` and `Try again`.
 - Generated output can be copied with the `Copy` button.
 - Drafts are persisted in local storage and displayed in the Drafts panel. The storage service trims to the latest 3 drafts, and drafts can be removed from the list.
-- Any generation failure (including missing API key) surfaces the same user-facing message:
+- Any generation failure (including missing API key or exhausted quota) surfaces the same user-facing message:
   `500: Could not generate letter. Try again.`
 
 ## Scripts
