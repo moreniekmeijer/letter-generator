@@ -73,3 +73,30 @@ def test_session_store_marks_session_ready() -> None:
 
     assert updated.ready_to_generate is True
     assert store.get(session.session_id).ready_to_generate is True
+
+
+def test_session_store_returns_defensive_copies() -> None:
+    store = SessionStore()
+    session = store.create(goal="Write an appeal letter")
+    recorded = store.record_answer(
+        session_id=session.session_id,
+        question="Who is the recipient?",
+        answer="Admissions committee",
+        intent="recipient",
+        memory_summary="User is writing an appeal letter to admissions.",
+    )
+
+    fetched = store.get(session.session_id)
+    fetched.goal = "Mutated goal"
+    fetched.turns[0].answer = "Mutated answer"
+    fetched.asked_intents.append("tone")
+    fetched.memory_summary = "Mutated summary"
+    fetched.ready_to_generate = True
+    recorded.turns.clear()
+
+    stored = store.get(session.session_id)
+    assert stored.goal == "Write an appeal letter"
+    assert stored.turns[0].answer == "Admissions committee"
+    assert stored.asked_intents == ["recipient"]
+    assert stored.memory_summary == "User is writing an appeal letter to admissions."
+    assert stored.ready_to_generate is False
