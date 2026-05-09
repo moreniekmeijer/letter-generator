@@ -6,6 +6,7 @@ from fastapi.testclient import TestClient
 sys.path.append(str(Path(__file__).resolve().parents[1]))
 
 from app.main import app
+from app.session_store import SessionStore
 
 
 def test_health() -> None:
@@ -15,3 +16,60 @@ def test_health() -> None:
 
     assert response.status_code == 200
     assert response.json() == {"status": "ok"}
+
+
+def test_session_store_tracks_memory_and_intents() -> None:
+    store = SessionStore()
+    session = store.create(goal="Write a refund complaint")
+
+    store.record_answer(
+        session_id=session.session_id,
+        question="Who is the recipient?",
+        answer="Customer support at Example Co.",
+        intent="recipient",
+        memory_summary="User needs a refund complaint to Example Co. support.",
+    )
+
+    updated = store.get(session.session_id)
+    assert updated.goal == "Write a refund complaint"
+    assert updated.turns[0].answer == "Customer support at Example Co."
+    assert updated.asked_intents == ["recipient"]
+    assert "refund complaint" in updated.memory_summary
+
+
+def test_session_store_deduplicates_asked_intents() -> None:
+    store = SessionStore()
+    session = store.create(goal="Write a resignation letter")
+
+    store.record_answer(
+        session_id=session.session_id,
+        question="Who is the recipient?",
+        answer="My manager",
+        intent="recipient",
+        memory_summary="User is writing a resignation letter to their manager.",
+    )
+    store.record_answer(
+        session_id=session.session_id,
+        question="Can you confirm the recipient?",
+        answer="The department head",
+        intent="recipient",
+        memory_summary="User is writing a resignation letter to the department head.",
+    )
+
+    updated = store.get(session.session_id)
+    assert [turn.answer for turn in updated.turns] == ["My manager", "The department head"]
+    assert updated.asked_intents == ["recipient"]
+    assert updated.memory_summary.endswith("department head.")
+
+
+def test_session_store_marks_session_ready() -> None:
+    store = SessionStore()
+    session = store.create(goal="Write a thank-you letter")
+
+    assert store.has(session.session_id)
+    assert session.ready_to_generate is False
+
+    updated = store.mark_ready(session.session_id)
+
+    assert updated.ready_to_generate is True
+    assert store.get(session.session_id).ready_to_generate is True
