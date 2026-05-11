@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 
 sys.path.append(str(Path(__file__).resolve().parents[1]))
 
+import app.main as main
 from app.agent import choose_fallback_question, normalize_intent
 from app.main import app
 from app.mistral_client import MistralClient
@@ -22,6 +23,129 @@ def test_health() -> None:
 
     assert response.status_code == 200
     assert response.json() == {"status": "ok"}
+
+
+def test_session_answer_and_stream_flow(monkeypatch: pytest.MonkeyPatch) -> None:
+    async def fake_chat(prompt: str, temperature: float = 0.3) -> str:
+        if "Decide if there is enough" in prompt:
+            return "yes"
+        if "Update this memory" in prompt:
+            return "User needs a polite refund letter."
+        if "Write a complete letter" in prompt:
+            return "Dear Support, please refund my order."
+
+        return "What outcome do you want?"
+
+    monkeypatch.setattr(main, "store", SessionStore())
+    monkeypatch.setattr(main, "active_questions", {})
+    monkeypatch.setattr(main.mistral_client, "chat", fake_chat)
+    client = TestClient(app)
+
+    created = client.post("/api/sessions", json={"goal": "Write a refund letter"})
+    assert created.status_code == 200
+    assert created.json()["sessionId"]
+    assert created.json()["question"] == "Who should receive this letter?"
+    assert created.json()["memorySummary"] == "User goal: Write a refund letter"
+    session_id = created.json()["sessionId"]
+
+    answered = client.post(
+        f"/api/sessions/{session_id}/answers",
+        json={"answer": "I want a polite refund request."},
+    )
+
+    assert answered.status_code == 200
+    assert answered.json() == {
+        "readyToGenerate": True,
+        "question": None,
+        "memorySummary": "User needs a polite refund letter.",
+    }
+
+    fetched = client.get(f"/api/sessions/{session_id}")
+    assert fetched.status_code == 200
+    assert fetched.json()["sessionId"] == session_id
+    assert fetched.json()["readyToGenerate"] is True
+    assert fetched.json()["turns"] == [
+        {
+            "question": "Who should receive this letter?",
+            "answer": "I want a polite refund request.",
+        },
+    ]
+
+    streamed = client.post(f"/api/sessions/{session_id}/letter/stream")
+
+    assert streamed.status_code == 200
+    assert streamed.headers["content-type"].startswith("text/event-stream")
+    assert '"value": "Dear "' in streamed.text
+    assert '"value": "Support, "' in streamed.text
+
+
+def test_answer_uses_fallback_when_model_repeats_question(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def fake_chat(prompt: str, temperature: float = 0.3) -> str:
+        if "Decide if there is enough" in prompt:
+            return "no"
+        if "Update this memory" in prompt:
+            return "User is writing to customer support."
+
+        return "Who should receive this letter?"
+
+    monkeypatch.setattr(main, "store", SessionStore())
+    monkeypatch.setattr(main, "active_questions", {})
+    monkeypatch.setattr(main.mistral_client, "chat", fake_chat)
+    client = TestClient(app)
+    session_id = client.post(
+        "/api/sessions",
+        json={"goal": "Write a refund letter"},
+    ).json()["sessionId"]
+
+    answered = client.post(
+        f"/api/sessions/{session_id}/answers",
+        json={"answer": "Customer support"},
+    )
+
+    assert answered.status_code == 200
+    assert answered.json()["readyToGenerate"] is False
+    assert answered.json()["question"] == "What outcome do you want from the letter?"
+
+
+def test_retry_stream_uses_retry_prompt(monkeypatch: pytest.MonkeyPatch) -> None:
+    prompts = []
+
+    async def fake_chat(prompt: str, temperature: float = 0.3) -> str:
+        prompts.append(prompt)
+
+        return "Alternate letter text."
+
+    monkeypatch.setattr(main, "store", SessionStore())
+    monkeypatch.setattr(main, "active_questions", {})
+    monkeypatch.setattr(main.mistral_client, "chat", fake_chat)
+    client = TestClient(app)
+    session_id = client.post(
+        "/api/sessions",
+        json={"goal": "Write a refund letter"},
+    ).json()["sessionId"]
+
+    streamed = client.post(f"/api/sessions/{session_id}/letter/retry/stream")
+
+    assert streamed.status_code == 200
+    assert '"value": "Alternate "' in streamed.text
+    assert '"value": "letter "' in streamed.text
+    assert "Write an alternate version" in prompts[0]
+
+
+def test_session_routes_return_404_for_unknown_session() -> None:
+    client = TestClient(app)
+
+    answer = client.post("/api/sessions/missing/answers", json={"answer": "Hello"})
+    final_stream = client.post("/api/sessions/missing/letter/stream")
+    retry_stream = client.post("/api/sessions/missing/letter/retry/stream")
+    fetched = client.get("/api/sessions/missing")
+
+    assert answer.status_code == 404
+    assert final_stream.status_code == 404
+    assert retry_stream.status_code == 404
+    assert fetched.status_code == 404
 
 
 def test_session_store_tracks_memory_and_intents() -> None:
