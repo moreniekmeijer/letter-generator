@@ -13,6 +13,7 @@ import app.main as main
 from app.agent import choose_fallback_question, normalize_intent
 from app.main import app
 from app.mistral_client import MistralClient
+from app.models import AnswerRequest
 from app.session_store import SessionStore
 
 
@@ -38,6 +39,7 @@ def test_session_answer_and_stream_flow(monkeypatch: pytest.MonkeyPatch) -> None
 
     monkeypatch.setattr(main, "store", SessionStore())
     monkeypatch.setattr(main, "active_questions", {})
+    monkeypatch.setattr(main, "session_locks", {})
     monkeypatch.setattr(main.mistral_client, "chat", fake_chat)
     client = TestClient(app)
 
@@ -92,6 +94,7 @@ def test_answer_uses_fallback_when_model_repeats_question(
 
     monkeypatch.setattr(main, "store", SessionStore())
     monkeypatch.setattr(main, "active_questions", {})
+    monkeypatch.setattr(main, "session_locks", {})
     monkeypatch.setattr(main.mistral_client, "chat", fake_chat)
     client = TestClient(app)
     session_id = client.post(
@@ -109,6 +112,42 @@ def test_answer_uses_fallback_when_model_repeats_question(
     assert answered.json()["question"] == "What outcome do you want from the letter?"
 
 
+def test_concurrent_answers_do_not_reuse_stale_current_question(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def run_answers() -> None:
+        await asyncio.gather(
+            main.answer_session(session_id, AnswerRequest(answer="Customer support")),
+            main.answer_session(session_id, AnswerRequest(answer="A refund")),
+        )
+
+    async def fake_chat(prompt: str, temperature: float = 0.3) -> str:
+        await asyncio.sleep(0.01)
+        if "Decide if there is enough" in prompt:
+            return "no"
+        if "Update this memory" in prompt:
+            return "User needs a refund letter."
+
+        return "What outcome do you want from the letter?"
+
+    store = SessionStore()
+    session = store.create("Write a refund letter")
+    monkeypatch.setattr(main, "store", store)
+    monkeypatch.setattr(main, "active_questions", {})
+    monkeypatch.setattr(main, "session_locks", {})
+    main.active_questions[session.session_id] = choose_fallback_question([])
+    monkeypatch.setattr(main.mistral_client, "chat", fake_chat)
+    session_id = session.session_id
+
+    asyncio.run(run_answers())
+
+    updated = main.store.get(session_id)
+    assert [turn.question for turn in updated.turns] == [
+        "Who should receive this letter?",
+        "What outcome do you want from the letter?",
+    ]
+
+
 def test_retry_stream_uses_retry_prompt(monkeypatch: pytest.MonkeyPatch) -> None:
     prompts = []
 
@@ -119,6 +158,7 @@ def test_retry_stream_uses_retry_prompt(monkeypatch: pytest.MonkeyPatch) -> None
 
     monkeypatch.setattr(main, "store", SessionStore())
     monkeypatch.setattr(main, "active_questions", {})
+    monkeypatch.setattr(main, "session_locks", {})
     monkeypatch.setattr(main.mistral_client, "chat", fake_chat)
     client = TestClient(app)
     session_id = client.post(

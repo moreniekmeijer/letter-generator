@@ -1,3 +1,4 @@
+import asyncio
 import os
 from typing import Dict
 
@@ -42,6 +43,7 @@ app.add_middleware(
 store = SessionStore()
 mistral_client = MistralClient()
 active_questions: Dict[str, AgentQuestion] = {}
+session_locks: Dict[str, asyncio.Lock] = {}
 
 
 @app.get("/api/health")
@@ -54,6 +56,7 @@ async def create_session(body: CreateSessionRequest) -> SessionResponse:
     session = store.create(body.goal)
     first_question = choose_fallback_question([])
     active_questions[session.session_id] = first_question
+    _get_session_lock(session.session_id)
 
     return SessionResponse(
         session_id=session.session_id,
@@ -64,49 +67,54 @@ async def create_session(body: CreateSessionRequest) -> SessionResponse:
 
 @app.post("/api/sessions/{session_id}/answers", response_model=AnswerResponse)
 async def answer_session(session_id: str, body: AnswerRequest) -> AnswerResponse:
-    session = _get_existing_session(session_id)
-    current_question = active_questions.get(session_id)
-    if current_question is None:
-        current_question = choose_fallback_question(session.asked_intents)
+    _ensure_session_exists(session_id)
+    async with _get_session_lock(session_id):
+        session = _get_existing_session(session_id)
+        current_question = active_questions.get(session_id)
+        if current_question is None:
+            current_question = choose_fallback_question(session.asked_intents)
 
-    memory = await mistral_client.chat(
-        build_memory_prompt(session, current_question.question, body.answer),
-        temperature=0.1,
-    )
-    session = store.record_answer(
-        session_id=session_id,
-        question=current_question.question,
-        answer=body.answer,
-        intent=current_question.intent,
-        memory_summary=memory,
-    )
-
-    completion = await mistral_client.chat(build_completion_prompt(session), temperature=0.0)
-    if completion.lower().strip().startswith("yes") or len(session.turns) >= 5:
-        session = store.mark_ready(session_id)
-
-        return AnswerResponse(
-            ready_to_generate=True,
-            question=None,
-            memory_summary=session.memory_summary,
+        memory = await mistral_client.chat(
+            build_memory_prompt(session, current_question.question, body.answer),
+            temperature=0.1,
+        )
+        session = store.record_answer(
+            session_id=session_id,
+            question=current_question.question,
+            answer=body.answer,
+            intent=current_question.intent,
+            memory_summary=memory,
         )
 
-    question_text = await mistral_client.chat(
-        build_next_question_prompt(session),
-        temperature=0.4,
-    )
-    next_question = _choose_non_repeated_question(
-        question_text=question_text,
-        session=session,
-        previous_question=current_question.question,
-    )
-    active_questions[session_id] = next_question
+        completion = await mistral_client.chat(
+            build_completion_prompt(session),
+            temperature=0.0,
+        )
+        if completion.lower().strip().startswith("yes") or len(session.turns) >= 5:
+            session = store.mark_ready(session_id)
 
-    return AnswerResponse(
-        ready_to_generate=False,
-        question=next_question.question,
-        memory_summary=session.memory_summary,
-    )
+            return AnswerResponse(
+                ready_to_generate=True,
+                question=None,
+                memory_summary=session.memory_summary,
+            )
+
+        question_text = await mistral_client.chat(
+            build_next_question_prompt(session),
+            temperature=0.4,
+        )
+        next_question = _choose_non_repeated_question(
+            question_text=question_text,
+            session=session,
+            previous_question=current_question.question,
+        )
+        active_questions[session_id] = next_question
+
+        return AnswerResponse(
+            ready_to_generate=False,
+            question=next_question.question,
+            memory_summary=session.memory_summary,
+        )
 
 
 @app.post("/api/sessions/{session_id}/letter/stream")
@@ -125,11 +133,13 @@ def get_session(session_id: str) -> SessionState:
 
 
 async def _stream_letter(session_id: str, is_retry: bool) -> StreamingResponse:
-    session = _get_existing_session(session_id)
-    text = await mistral_client.chat(
-        build_letter_prompt(session, is_retry=is_retry),
-        temperature=0.4,
-    )
+    _ensure_session_exists(session_id)
+    async with _get_session_lock(session_id):
+        session = _get_existing_session(session_id)
+        text = await mistral_client.chat(
+            build_letter_prompt(session, is_retry=is_retry),
+            temperature=0.4,
+        )
 
     return StreamingResponse(
         mistral_client.fake_stream(text),
@@ -138,10 +148,23 @@ async def _stream_letter(session_id: str, is_retry: bool) -> StreamingResponse:
 
 
 def _get_existing_session(session_id: str) -> SessionState:
+    _ensure_session_exists(session_id)
+
+    return store.get(session_id)
+
+
+def _ensure_session_exists(session_id: str) -> None:
     if not store.has(session_id):
         raise HTTPException(status_code=404, detail="Session not found")
 
-    return store.get(session_id)
+
+def _get_session_lock(session_id: str) -> asyncio.Lock:
+    lock = session_locks.get(session_id)
+    if lock is None:
+        lock = asyncio.Lock()
+        session_locks[session_id] = lock
+
+    return lock
 
 
 def _choose_non_repeated_question(
