@@ -46,13 +46,17 @@ backend-dev:
 	fi
 
 dev:
-	@if [[ -f "$(BACKEND_REQUIREMENTS)" ]]; then \
-		if [[ ! -f "$(BACKEND_VENV_ACTIVATE)" ]]; then echo "$(BACKEND_VENV_MISSING_MESSAGE)"; exit 1; fi; \
-		( cd backend && source .venv/bin/activate && uvicorn app.main:app --reload --port 8000 ) & \
-	else \
+	@if [[ ! -f "$(BACKEND_REQUIREMENTS)" ]]; then \
 		echo "$(BACKEND_MISSING_MESSAGE)"; \
 		exit 1; \
 	fi; \
+	if [[ ! -f "$(BACKEND_VENV_ACTIVATE)" ]]; then \
+		echo "$(BACKEND_VENV_MISSING_MESSAGE)"; \
+		exit 1; \
+	fi; \
+	( cd backend && source .venv/bin/activate && uvicorn app.main:app --reload --port 8000 ) & \
+	backend_pid=$$!; \
+	trap 'kill $$backend_pid 2>/dev/null || true' EXIT INT TERM; \
 	cd frontend && npm run dev
 
 test: test-frontend test-backend

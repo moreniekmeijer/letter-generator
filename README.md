@@ -77,6 +77,12 @@ make test
 make build
 ```
 
+Implementation verification from this Codex environment:
+
+- `make test` could not complete because `npm` is not available on PATH.
+- `make build` could not complete because `npm` is not available on PATH.
+- `uv run --with-requirements requirements.txt pytest` from `backend/` passed with 16 tests.
+
 Manual validation:
 
 ```bash
