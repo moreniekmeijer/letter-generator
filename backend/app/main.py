@@ -21,6 +21,7 @@ from app.mistral_client import MistralClient
 from app.models import (
     AnswerRequest,
     AnswerResponse,
+    ChatTurn,
     CreateSessionRequest,
     SessionDebugResponse,
     SessionResponse,
@@ -82,7 +83,7 @@ async def answer_session(session_id: str, body: AnswerRequest) -> AnswerResponse
             update={
                 "turns": [
                     *session.turns,
-                    {"question": current_question.question, "answer": body.answer},
+                    ChatTurn(question=current_question.question, answer=body.answer),
                 ],
                 "asked_intents": _append_unique(session.asked_intents, current_question.intent),
                 "memory_summary": memory,
