@@ -73,6 +73,19 @@ export async function streamLetter(
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
   let buffer = "";
+  let receivedDone = false;
+
+  const handleEvents = (events: StreamEvent[]) => {
+    for (const event of events) {
+      if (event.type === "done") {
+        receivedDone = true;
+      }
+
+      if (event.type === "token" && event.value) {
+        onToken(event.value);
+      }
+    }
+  };
 
   while (true) {
     const { value, done } = await reader.read();
@@ -85,10 +98,16 @@ export async function streamLetter(
     const chunks = buffer.split("\n\n");
     buffer = chunks.pop() ?? "";
 
-    for (const event of parseSseEvents(chunks.join("\n\n"))) {
-      if (event.type === "token" && event.value) {
-        onToken(event.value);
-      }
-    }
+    handleEvents(parseSseEvents(chunks.join("\n\n")));
+  }
+
+  buffer += decoder.decode();
+
+  if (buffer.trim()) {
+    handleEvents(parseSseEvents(buffer));
+  }
+
+  if (!receivedDone) {
+    throw new Error("STREAM_FAILED");
   }
 }
