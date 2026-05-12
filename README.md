@@ -1,43 +1,87 @@
 # Letter Generator
 
-V2 is moving toward a split frontend/backend architecture for an agentic letter-generation workflow.
+Agentic V2 letter generator with a React/Vite frontend and a Python FastAPI backend.
+
+The frontend presents one centered conversation-style workspace. The backend owns the
+Mistral API key, in-memory session state, agent questions, memory updates, final
+letter prompting, and server-sent-event streaming.
 
 ## Structure
 
-- `frontend/` - React + Vite app moved in Task 1
-- `backend/` - Python FastAPI app added in the next implementation task
+- `frontend/` - React + TypeScript + Vite app
+- `backend/` - FastAPI app with in-memory sessions
+- `Makefile` - shared install, dev, test, and build commands
 
-## Development
+## Environment
 
-In this Task 1 intermediate state, the frontend is available now and backend commands gracefully skip until `backend/requirements.txt` exists.
+Backend env lives in `backend/.env`. Frontend does not store provider API keys.
 
-Install available dependencies and start the frontend from the repository root:
+Create `backend/.env` from the example:
 
 ```bash
-make install
-make frontend-dev
+cp backend/.env.example backend/.env
 ```
 
-Frontend runs at `http://localhost:5173`.
-After the backend is scaffolded in the next task, `make dev` will start both the backend at `http://localhost:8000` and the frontend.
+Then set:
+
+```bash
+MISTRAL_API_KEY=your_mistral_key_here
+MISTRAL_MODEL=mistral-small-latest
+MISTRAL_BASE_URL=https://api.mistral.ai
+FRONTEND_ORIGIN=http://localhost:5173
+```
+
+The frontend calls `http://localhost:8000` by default. If needed, add
+`VITE_API_BASE_URL=http://localhost:8000` to `frontend/.env`.
+
+## Prerequisites
+
+- Node.js with `npm`
+- Python 3
 
 ## Commands
 
-- `make install` - Install frontend dependencies and skip backend dependencies until Task 2 adds `backend/requirements.txt`
-- `make install-backend` - Install backend dependencies once the backend exists; otherwise print a skip message
-- `make frontend-dev` - Start the React/Vite frontend from `frontend/`
-- `make backend-dev` - Start the FastAPI backend once scaffolded; otherwise fail with a clear message
-- `make dev` - Start both services once backend exists, or start the frontend only in the Task 1 intermediate state
-- `make test` - Run frontend tests and skip backend tests until Task 2 adds the backend
-- `make build` - Build the frontend
+- `make install` - install frontend and backend dependencies
+- `make dev` - start FastAPI on `http://localhost:8000` and Vite on `http://localhost:5173`
+- `make test` - run frontend and backend tests
+- `make build` - type-check and build the frontend
 
-## Frontend Environment
+You can also run services separately:
 
-Until the backend owns Mistral credentials, the migrated frontend still reads Vite environment variables from `frontend/.env`:
+- `make frontend-dev`
+- `make backend-dev`
+- `make test-frontend`
+- `make test-backend`
+
+## Development
 
 ```bash
-VITE_MISTRAL_API_KEY=your_mistral_key_here
-VITE_MISTRAL_MODEL=mistral-small-latest
-# Optional base URL override
-# VITE_MISTRAL_BASE_URL=https://api.mistral.ai
+make install
+make dev
 ```
+
+Open `http://localhost:5173` and use the app:
+
+1. Enter what the letter should achieve.
+2. Answer the agent's one-question-at-a-time prompts.
+3. Generate the streamed letter.
+4. Use `Try again` for an alternate streamed version.
+5. Use `Copy` once generation has finished.
+
+## Validation
+
+Before shipping changes, run:
+
+```bash
+make test
+make build
+```
+
+Manual validation:
+
+```bash
+make dev
+```
+
+Then verify that you can start a session, answer one or more questions, stream a
+letter, try again for an alternate version, and copy the final text.
