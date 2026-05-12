@@ -1,46 +1,23 @@
-import { useState } from "react";
-
 type ResultPanelProps = {
-  letter: string | null;
+  letter: string;
+  isBusy: boolean;
+  limitReached: boolean;
+  onCopy: () => void;
+  onRetry: () => void;
 };
 
-export function ResultPanel({ letter }: ResultPanelProps) {
-  const [copyStatus, setCopyStatus] = useState<"idle" | "copied">("idle");
-
-  const handleCopy = async (): Promise<void> => {
-    if (!letter) {
-      return;
-    }
-
-    if (!navigator.clipboard?.writeText) {
-      return;
-    }
-
-    try {
-      await navigator.clipboard.writeText(letter);
-      setCopyStatus("copied");
-      window.setTimeout(() => setCopyStatus("idle"), 1500);
-    } catch {
-      setCopyStatus("idle");
-    }
-  };
-
-  if (!letter) {
-    return (
-      <div className="result-panel result-panel--empty">
-        <p>Generated letter will appear here.</p>
-      </div>
-    );
-  }
-
+export function ResultPanel({ letter, isBusy, limitReached, onCopy, onRetry }: ResultPanelProps) {
   return (
     <div className="result-panel">
-      <div className="result-toolbar">
-        <button type="button" onClick={handleCopy}>
-          {copyStatus === "copied" ? "Copied" : "Copy"}
+      <pre className="letter-output">{letter}</pre>
+      <div className="workspace-actions result-toolbar">
+        <button type="button" onClick={onCopy}>
+          Copy
+        </button>
+        <button type="button" onClick={onRetry} disabled={isBusy || limitReached}>
+          {isBusy ? "Trying again..." : "Try again"}
         </button>
       </div>
-      <pre>{letter}</pre>
     </div>
   );
 }

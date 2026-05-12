@@ -1,6 +1,6 @@
 :root {
-  color: #1b2230;
-  background: #f4f7fb;
+  color: #172033;
+  background: #eef3ec;
   font-family: "Avenir Next", "Segoe UI", sans-serif;
 }
 
@@ -12,74 +12,76 @@ body {
   margin: 0;
   min-height: 100vh;
   background:
-    radial-gradient(circle at 15% 10%, #dfe9ff 0%, transparent 40%),
-    radial-gradient(circle at 90% 10%, #d6f7eb 0%, transparent 32%),
-    #f4f7fb;
+    radial-gradient(circle at 12% 18%, rgba(255, 202, 130, 0.42) 0%, transparent 30%),
+    radial-gradient(circle at 88% 12%, rgba(115, 168, 138, 0.35) 0%, transparent 34%),
+    linear-gradient(135deg, #f7f1e8 0%, #e8f2eb 52%, #eaf0f7 100%);
 }
 
 .app-shell {
-  margin: 0 auto;
-  padding: 2.5rem;
-  max-width: 1100px;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  padding: 2rem;
 }
 
-.app-header {
-  margin-bottom: 2rem;
+.workspace {
+  width: min(760px, 100%);
+  display: grid;
+  gap: 1rem;
+  padding: clamp(1.25rem, 3vw, 2rem);
+  border: 1px solid rgba(44, 74, 54, 0.18);
+  border-radius: 28px;
+  background: rgba(255, 252, 246, 0.88);
+  box-shadow: 0 24px 70px rgba(29, 47, 39, 0.16);
+  backdrop-filter: blur(14px);
 }
 
-.app-header h1 {
-  margin: 0.2rem 0 0.6rem;
-  font-size: 2.4rem;
+.workspace-intro {
+  display: grid;
+  gap: 0.45rem;
+}
+
+.workspace-intro h1 {
+  margin: 0;
+  max-width: 12ch;
+  color: #172033;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: clamp(2.2rem, 8vw, 4.75rem);
+  line-height: 0.95;
+  letter-spacing: -0.055em;
 }
 
 .app-eyebrow {
   margin: 0;
   text-transform: uppercase;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.12em;
   font-size: 0.75rem;
-  color: #4f5a6f;
+  font-weight: 700;
+  color: #65725f;
 }
 
 .app-subtitle {
   margin: 0;
-  color: #49556f;
-  max-width: 54ch;
+  max-width: 50ch;
+  color: #4b5d50;
+  line-height: 1.55;
 }
 
-.app-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1.25rem;
-}
-
-.app-section {
-  background: #ffffff;
-  border: 1px solid #dbe4f1;
-  border-radius: 14px;
-  padding: 1.1rem;
-  box-shadow: 0 12px 30px rgba(21, 44, 86, 0.07);
-}
-
-.app-section h2 {
-  margin-top: 0;
-  font-size: 1rem;
-}
-
-.app-section--wide {
-  grid-column: span 2;
-}
-
-.wizard {
-  border: 0;
+.agent-question {
   margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 0.55rem;
+  color: #203327;
+  font-size: clamp(1.3rem, 3vw, 1.9rem);
+  line-height: 1.28;
+  font-weight: 700;
 }
 
 label {
-  font-weight: 600;
-  font-size: 0.93rem;
+  font-weight: 700;
+  font-size: 0.95rem;
+  color: #263a2d;
 }
 
 input,
@@ -92,136 +94,120 @@ button {
 input,
 textarea,
 select {
-  border: 1px solid #b6c4d8;
-  border-radius: 8px;
-  padding: 0.6rem 0.75rem;
-  background: #fff;
-  color: #1b2230;
+  width: 100%;
+  border: 1px solid #b8c8ba;
+  border-radius: 16px;
+  padding: 0.85rem 1rem;
+  background: #fffefa;
+  color: #172033;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85);
+}
+
+textarea {
+  resize: vertical;
+  line-height: 1.5;
 }
 
 input::placeholder,
 textarea::placeholder {
-  color: #67758e;
+  color: #7c877e;
 }
 
 button {
-  border: 1px solid #274e88;
-  background: #2d64b2;
-  color: #fff;
-  border-radius: 8px;
-  padding: 0.55rem 0.95rem;
+  border: 1px solid #263f2c;
+  background: #243d2a;
+  color: #fffdf7;
+  border-radius: 999px;
+  padding: 0.72rem 1.18rem;
   cursor: pointer;
-  font-weight: 600;
+  font-weight: 800;
+  box-shadow: 0 10px 24px rgba(36, 61, 42, 0.2);
+}
+
+button:hover:not([disabled]) {
+  background: #315337;
 }
 
 button[disabled] {
-  opacity: 0.6;
+  opacity: 0.55;
   cursor: not-allowed;
+  box-shadow: none;
 }
 
 input:focus-visible,
 textarea:focus-visible,
 select:focus-visible,
 button:focus-visible {
-  outline: 3px solid #ffb54c;
-  outline-offset: 2px;
+  outline: 3px solid #e59f38;
+  outline-offset: 3px;
 }
 
 .generate-panel {
   display: grid;
-  gap: 0.6rem;
+  gap: 0.75rem;
 }
 
-.button-row {
+.workspace-actions {
   display: flex;
-  gap: 0.7rem;
+  gap: 0.75rem;
   flex-wrap: wrap;
+  align-items: center;
 }
 
 .attempts-note {
   margin: 0;
   font-size: 0.92rem;
-  color: #435370;
+  color: #526255;
 }
 
 .result-panel {
-  border: 1px dashed #b8c6dc;
-  border-radius: 10px;
-  padding: 0.9rem;
-  background: #fbfdff;
+  display: grid;
+  gap: 1rem;
 }
 
 .result-toolbar {
-  margin-bottom: 0.7rem;
+  order: -1;
 }
 
-.result-panel pre {
+.letter-output {
   margin: 0;
+  max-height: min(54vh, 620px);
+  overflow: auto;
   white-space: pre-wrap;
-  line-height: 1.5;
-  font-family: "Iowan Old Style", "Palatino Linotype", serif;
-}
-
-.result-panel--empty {
-  color: #4f5f7b;
+  border: 1px solid rgba(48, 77, 55, 0.16);
+  border-radius: 20px;
+  padding: clamp(1rem, 3vw, 1.5rem);
+  background: #fffefa;
+  color: #172033;
+  font-family: "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+  line-height: 1.65;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
 }
 
 .error-notice {
-  margin: 0.75rem 0 0;
+  width: min(760px, 100%);
+  margin: 0;
   color: #9b1f12;
-  font-weight: 700;
+  font-weight: 800;
+  text-align: center;
 }
 
-.draft-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 0.8rem;
-}
-
-.draft-item {
-  display: flex;
-  justify-content: space-between;
-  gap: 0.8rem;
-  align-items: flex-start;
-  border: 1px solid #d4deed;
-  border-radius: 10px;
-  padding: 0.8rem;
-  background: #f8fbff;
-}
-
-.draft-meta {
-  margin: 0;
-  font-size: 0.84rem;
-  color: #425270;
-}
-
-.draft-preview {
-  margin: 0.35rem 0 0;
-  color: #25344e;
-}
-
-.draft-actions {
-  display: flex;
-  gap: 0.5rem;
-}
-
-.drafts-empty {
-  margin: 0;
-  color: #4d5e78;
-}
-
-@media (max-width: 900px) {
+@media (max-width: 720px) {
   .app-shell {
+    justify-content: flex-start;
     padding: 1rem;
   }
 
-  .app-grid {
-    grid-template-columns: 1fr;
+  .workspace {
+    border-radius: 22px;
   }
 
-  .app-section--wide {
-    grid-column: auto;
+  .workspace-actions {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .workspace-actions button {
+    width: 100%;
   }
 }
