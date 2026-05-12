@@ -1,6 +1,6 @@
 import "@testing-library/jest-dom/vitest";
 
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import App from "../App";
@@ -166,6 +166,41 @@ describe("agentic V2 flow", () => {
     ).toBeInTheDocument();
     expect(screen.queryByText("Partial initial draft")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Copy" })).not.toBeInTheDocument();
+  });
+
+  it("disables copy while streamed output is still generating", async () => {
+    let finishStream: (() => void) | null = null;
+    streamLetterMock.mockImplementationOnce(
+      async (_sessionId, _isRetry, onToken) =>
+        new Promise<void>((resolve) => {
+          finishStream = resolve;
+          onToken("Partial streaming draft");
+        }),
+    );
+
+    render(<App />);
+    fireEvent.change(screen.getByLabelText("What do you want this letter to achieve?"), {
+      target: { value: "I need a refund letter" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Start" }));
+    await screen.findByText("Who should receive this letter?");
+
+    fireEvent.change(screen.getByLabelText("Your answer"), {
+      target: { value: "Support team" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Generate" }));
+
+    expect(await screen.findByText("Partial streaming draft")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Copy" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Trying again..." })).toBeDisabled();
+
+    expect(finishStream).not.toBeNull();
+    await act(async () => {
+      finishStream?.();
+    });
+    await waitFor(() => expect(screen.getByRole("button", { name: "Copy" })).toBeEnabled());
+    expect(screen.getByRole("button", { name: "Try again" })).toBeEnabled();
   });
 
   it("shows clipboard copy success and failure states", async () => {

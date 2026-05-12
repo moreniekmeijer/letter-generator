@@ -24,7 +24,7 @@ export function ResultPanel({
     <div className="result-panel">
       <pre className="letter-output">{letter}</pre>
       <div className="workspace-actions result-toolbar">
-        <button type="button" onClick={() => void onCopy()}>
+        <button type="button" onClick={() => void onCopy()} disabled={isBusy}>
           {copyLabel}
         </button>
         <button type="button" onClick={onRetry} disabled={isBusy || limitReached}>
