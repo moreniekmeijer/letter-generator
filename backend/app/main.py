@@ -78,19 +78,24 @@ async def answer_session(session_id: str, body: AnswerRequest) -> AnswerResponse
             build_memory_prompt(session, current_question.question, body.answer),
             temperature=0.1,
         )
-        session = store.record_answer(
-            session_id=session_id,
-            question=current_question.question,
-            answer=body.answer,
-            intent=current_question.intent,
-            memory_summary=memory,
+        answered_session = session.model_copy(
+            update={
+                "turns": [
+                    *session.turns,
+                    {"question": current_question.question, "answer": body.answer},
+                ],
+                "asked_intents": _append_unique(session.asked_intents, current_question.intent),
+                "memory_summary": memory,
+            },
+            deep=True,
         )
 
         completion = await mistral_client.chat(
-            build_completion_prompt(session),
+            build_completion_prompt(answered_session),
             temperature=0.0,
         )
-        if completion.lower().strip().startswith("yes") or len(session.turns) >= 5:
+        if completion.lower().strip().startswith("yes") or len(answered_session.turns) >= 5:
+            session = _record_answer(session_id, current_question, body.answer, memory)
             session = store.mark_ready(session_id)
 
             return AnswerResponse(
@@ -100,14 +105,15 @@ async def answer_session(session_id: str, body: AnswerRequest) -> AnswerResponse
             )
 
         question_text = await mistral_client.chat(
-            build_next_question_prompt(session),
+            build_next_question_prompt(answered_session),
             temperature=0.4,
         )
         next_question = _choose_non_repeated_question(
             question_text=question_text,
-            session=session,
+            session=answered_session,
             previous_question=current_question.question,
         )
+        session = _record_answer(session_id, current_question, body.answer, memory)
         active_questions[session_id] = next_question
 
         return AnswerResponse(
@@ -165,6 +171,28 @@ def _get_session_lock(session_id: str) -> asyncio.Lock:
         session_locks[session_id] = lock
 
     return lock
+
+
+def _record_answer(
+    session_id: str,
+    current_question: AgentQuestion,
+    answer: str,
+    memory_summary: str,
+) -> SessionState:
+    return store.record_answer(
+        session_id=session_id,
+        question=current_question.question,
+        answer=answer,
+        intent=current_question.intent,
+        memory_summary=memory_summary,
+    )
+
+
+def _append_unique(values: list[str], value: str) -> list[str]:
+    if value in values:
+        return values.copy()
+
+    return [*values, value]
 
 
 def _choose_non_repeated_question(

@@ -112,6 +112,54 @@ def test_answer_uses_fallback_when_model_repeats_question(
     assert answered.json()["question"] == "What outcome do you want from the letter?"
 
 
+def test_answer_failure_after_memory_update_does_not_record_duplicate_turns(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    completion_attempts = 0
+
+    async def fake_chat(prompt: str, temperature: float = 0.3) -> str:
+        nonlocal completion_attempts
+        if "Update this memory" in prompt:
+            return "User is writing to customer support."
+        if "Decide if there is enough" in prompt:
+            completion_attempts += 1
+            if completion_attempts == 1:
+                raise HTTPException(status_code=500, detail="Mistral generation failed")
+
+            return "yes"
+
+        return "What outcome do you want?"
+
+    monkeypatch.setattr(main, "store", SessionStore())
+    monkeypatch.setattr(main, "active_questions", {})
+    monkeypatch.setattr(main, "session_locks", {})
+    monkeypatch.setattr(main.mistral_client, "chat", fake_chat)
+    client = TestClient(app)
+    session_id = client.post(
+        "/api/sessions",
+        json={"goal": "Write a refund letter"},
+    ).json()["sessionId"]
+
+    first_answer = client.post(
+        f"/api/sessions/{session_id}/answers",
+        json={"answer": "Customer support"},
+    )
+    second_answer = client.post(
+        f"/api/sessions/{session_id}/answers",
+        json={"answer": "Customer support"},
+    )
+    fetched = client.get(f"/api/sessions/{session_id}")
+
+    assert first_answer.status_code == 500
+    assert second_answer.status_code == 200
+    assert fetched.json()["turns"] == [
+        {
+            "question": "Who should receive this letter?",
+            "answer": "Customer support",
+        },
+    ]
+
+
 def test_concurrent_answers_do_not_reuse_stale_current_question(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
