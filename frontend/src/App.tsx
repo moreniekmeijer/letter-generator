@@ -118,6 +118,8 @@ function App() {
     } catch {
       if (isRetry) {
         setLetter(previousLetter);
+      } else {
+        setLetter("");
       }
 
       setErrorMessage(ERROR_MESSAGE);

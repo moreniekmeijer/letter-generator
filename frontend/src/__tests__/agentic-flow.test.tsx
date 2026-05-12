@@ -142,6 +142,32 @@ describe("agentic V2 flow", () => {
     expect(streamLetterMock).toHaveBeenLastCalledWith("session-1", true, expect.any(Function));
   });
 
+  it("clears partial output when initial generation streaming fails", async () => {
+    streamLetterMock.mockImplementationOnce(async (_sessionId, _isRetry, onToken) => {
+      onToken("Partial initial draft");
+      throw new Error("stream failed");
+    });
+
+    render(<App />);
+    fireEvent.change(screen.getByLabelText("What do you want this letter to achieve?"), {
+      target: { value: "I need a refund letter" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Start" }));
+    await screen.findByText("Who should receive this letter?");
+
+    fireEvent.change(screen.getByLabelText("Your answer"), {
+      target: { value: "Support team" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Generate" }));
+
+    expect(
+      await screen.findByText("500: Could not generate letter. Try again."),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Partial initial draft")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Copy" })).not.toBeInTheDocument();
+  });
+
   it("shows clipboard copy success and failure states", async () => {
     render(<App />);
     fireEvent.change(screen.getByLabelText("What do you want this letter to achieve?"), {
