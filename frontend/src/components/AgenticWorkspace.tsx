@@ -1,5 +1,5 @@
 import { GeneratePanel } from "./GeneratePanel";
-import { ResultPanel } from "./ResultPanel";
+import { ResultPanel, type CopyStatus } from "./ResultPanel";
 
 type AgenticWorkspaceProps = {
   goal: string;
@@ -8,6 +8,7 @@ type AgenticWorkspaceProps = {
   readyToGenerate: boolean;
   letter: string;
   isBusy: boolean;
+  copyStatus: CopyStatus;
   limitReached: boolean;
   remainingAttempts: number;
   onGoalChange: (value: string) => void;
@@ -16,7 +17,7 @@ type AgenticWorkspaceProps = {
   onSubmitAnswer: () => void;
   onGenerate: () => void;
   onRetry: () => void;
-  onCopy: () => void;
+  onCopy: () => Promise<void>;
 };
 
 export function AgenticWorkspace({
@@ -26,6 +27,7 @@ export function AgenticWorkspace({
   readyToGenerate,
   letter,
   isBusy,
+  copyStatus,
   limitReached,
   remainingAttempts,
   onGoalChange,
@@ -46,6 +48,7 @@ export function AgenticWorkspace({
         <ResultPanel
           letter={letter}
           isBusy={isBusy}
+          copyStatus={copyStatus}
           limitReached={limitReached}
           onCopy={onCopy}
           onRetry={onRetry}

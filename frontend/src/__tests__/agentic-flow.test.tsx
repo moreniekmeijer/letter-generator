@@ -25,6 +25,7 @@ const streamLetterMock = vi.hoisted(() =>
     onToken("please help.");
   }),
 );
+const writeTextMock = vi.hoisted(() => vi.fn<(_: string) => Promise<void>>());
 
 vi.mock("../services/backendClient", () => ({
   createSession: createSessionMock,
@@ -38,6 +39,14 @@ describe("agentic V2 flow", () => {
     createSessionMock.mockClear();
     submitAnswerMock.mockClear();
     streamLetterMock.mockClear();
+    writeTextMock.mockReset();
+    writeTextMock.mockResolvedValue();
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: {
+        writeText: writeTextMock,
+      },
+    });
   });
 
   it("asks a dynamic question and streams the final letter", async () => {
@@ -96,5 +105,66 @@ describe("agentic V2 flow", () => {
     expect(screen.queryByText("First draft")).not.toBeInTheDocument();
     expect(streamLetterMock).toHaveBeenLastCalledWith("session-1", true, expect.any(Function));
     expect(screen.getByText("1 attempt remaining today.")).toBeInTheDocument();
+  });
+
+  it("keeps the previous letter visible when retry streaming fails", async () => {
+    streamLetterMock
+      .mockImplementationOnce(async (_sessionId, _isRetry, onToken) => {
+        onToken("First draft");
+      })
+      .mockImplementationOnce(async (_sessionId, _isRetry, onToken) => {
+        onToken("Partial retry draft");
+        throw new Error("stream failed");
+      });
+
+    render(<App />);
+    fireEvent.change(screen.getByLabelText("What do you want this letter to achieve?"), {
+      target: { value: "I need a refund letter" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Start" }));
+    await screen.findByText("Who should receive this letter?");
+
+    fireEvent.change(screen.getByLabelText("Your answer"), {
+      target: { value: "Support team" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Generate" }));
+
+    expect(await screen.findByText("First draft")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+
+    expect(
+      await screen.findByText("500: Could not generate letter. Try again."),
+    ).toBeInTheDocument();
+    expect(screen.getByText("First draft")).toBeInTheDocument();
+    expect(screen.queryByText("Partial retry draft")).not.toBeInTheDocument();
+    expect(streamLetterMock).toHaveBeenLastCalledWith("session-1", true, expect.any(Function));
+  });
+
+  it("shows clipboard copy success and failure states", async () => {
+    render(<App />);
+    fireEvent.change(screen.getByLabelText("What do you want this letter to achieve?"), {
+      target: { value: "I need a refund letter" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Start" }));
+    await screen.findByText("Who should receive this letter?");
+
+    fireEvent.change(screen.getByLabelText("Your answer"), {
+      target: { value: "Support team" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Generate" }));
+    expect(await screen.findByText(/Dear Support/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Copy" }));
+
+    expect(await screen.findByRole("button", { name: "Copied" })).toBeInTheDocument();
+    expect(writeTextMock).toHaveBeenCalledWith("Dear Support, please help.");
+
+    writeTextMock.mockRejectedValueOnce(new Error("clipboard denied"));
+    fireEvent.click(screen.getByRole("button", { name: "Copied" }));
+
+    expect(await screen.findByRole("button", { name: "Copy failed" })).toBeInTheDocument();
   });
 });

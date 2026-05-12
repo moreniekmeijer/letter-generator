@@ -1,18 +1,31 @@
+export type CopyStatus = "idle" | "copied" | "failed";
+
 type ResultPanelProps = {
   letter: string;
   isBusy: boolean;
+  copyStatus: CopyStatus;
   limitReached: boolean;
-  onCopy: () => void;
+  onCopy: () => Promise<void>;
   onRetry: () => void;
 };
 
-export function ResultPanel({ letter, isBusy, limitReached, onCopy, onRetry }: ResultPanelProps) {
+export function ResultPanel({
+  letter,
+  isBusy,
+  copyStatus,
+  limitReached,
+  onCopy,
+  onRetry,
+}: ResultPanelProps) {
+  const copyLabel =
+    copyStatus === "copied" ? "Copied" : copyStatus === "failed" ? "Copy failed" : "Copy";
+
   return (
     <div className="result-panel">
       <pre className="letter-output">{letter}</pre>
       <div className="workspace-actions result-toolbar">
-        <button type="button" onClick={onCopy}>
-          Copy
+        <button type="button" onClick={() => void onCopy()}>
+          {copyLabel}
         </button>
         <button type="button" onClick={onRetry} disabled={isBusy || limitReached}>
           {isBusy ? "Trying again..." : "Try again"}

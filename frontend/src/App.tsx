@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 
 import { AgenticWorkspace } from "./components/AgenticWorkspace";
 import { ErrorNotice } from "./components/ErrorNotice";
+import type { CopyStatus } from "./components/ResultPanel";
 import { createSession, streamLetter, submitAnswer } from "./services/backendClient";
 import { DAILY_GENERATION_LIMIT, canGenerate, incrementUsage } from "./services/limitTracker";
 import { loadUsage, saveUsage } from "./services/storage";
@@ -26,6 +27,7 @@ function App() {
   const [readyToGenerate, setReadyToGenerate] = useState(false);
   const [letter, setLetter] = useState("");
   const [isBusy, setIsBusy] = useState(false);
+  const [copyStatus, setCopyStatus] = useState<CopyStatus>("idle");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [usage, setUsage] = useState(() => loadUsage());
 
@@ -60,6 +62,7 @@ function App() {
 
     setIsBusy(true);
     setErrorMessage(null);
+    setCopyStatus("idle");
     setLetter("");
     setReadyToGenerate(false);
 
@@ -82,6 +85,7 @@ function App() {
 
     setIsBusy(true);
     setErrorMessage(null);
+    setCopyStatus("idle");
 
     try {
       const result = await submitAnswer(sessionId, answer);
@@ -100,8 +104,11 @@ function App() {
       return;
     }
 
+    const previousLetter = letter;
+
     setIsBusy(true);
     setErrorMessage(null);
+    setCopyStatus("idle");
     setLetter("");
 
     try {
@@ -109,18 +116,28 @@ function App() {
         setLetter((currentLetter) => currentLetter + token);
       });
     } catch {
+      if (isRetry) {
+        setLetter(previousLetter);
+      }
+
       setErrorMessage(ERROR_MESSAGE);
     } finally {
       setIsBusy(false);
     }
   };
 
-  const handleCopy = (): void => {
+  const handleCopy = async (): Promise<void> => {
     if (!letter || !navigator.clipboard?.writeText) {
+      setCopyStatus("failed");
       return;
     }
 
-    void navigator.clipboard.writeText(letter);
+    try {
+      await navigator.clipboard.writeText(letter);
+      setCopyStatus("copied");
+    } catch {
+      setCopyStatus("failed");
+    }
   };
 
   return (
@@ -132,6 +149,7 @@ function App() {
         readyToGenerate={readyToGenerate}
         letter={letter}
         isBusy={isBusy}
+        copyStatus={copyStatus}
         limitReached={limitReached}
         remainingAttempts={remainingAttempts}
         onGoalChange={setGoal}
