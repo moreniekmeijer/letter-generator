@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 
 import pytest
+import httpx
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
@@ -414,6 +415,52 @@ def test_mistral_client_wraps_provider_failures(
 
     assert exc_info.value.status_code == 500
     assert exc_info.value.detail == "Mistral generation failed"
+
+
+def test_mistral_client_includes_safe_provider_error_details(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    class FakeResponse:
+        status_code = 401
+        text = '{"detail":"Unauthorized"}'
+
+        def raise_for_status(self) -> None:
+            request = httpx.Request("POST", "https://mistral.example/v1/chat/completions")
+            response = httpx.Response(
+                status_code=self.status_code,
+                text=self.text,
+                request=request,
+            )
+            raise httpx.HTTPStatusError(
+                "Unauthorized",
+                request=request,
+                response=response,
+            )
+
+    class FakeAsyncClient:
+        def __init__(self, timeout: float) -> None:
+            pass
+
+        async def __aenter__(self) -> "FakeAsyncClient":
+            return self
+
+        async def __aexit__(self, exc_type, exc, traceback) -> None:
+            return None
+
+        async def post(self, url: str, headers: dict, json: dict) -> FakeResponse:
+            return FakeResponse()
+
+    monkeypatch.setenv("MISTRAL_API_KEY", "test-key")
+    monkeypatch.setattr("app.mistral_client.httpx.AsyncClient", FakeAsyncClient)
+    client = MistralClient()
+
+    with pytest.raises(HTTPException) as exc_info:
+        asyncio.run(client.chat("Write a short letter"))
+
+    assert exc_info.value.status_code == 500
+    assert exc_info.value.detail == (
+        'Mistral generation failed: 401 {"detail":"Unauthorized"}'
+    )
 
 
 def test_mistral_client_fake_stream_emits_sse_events() -> None:

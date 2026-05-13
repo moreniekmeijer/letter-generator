@@ -31,6 +31,11 @@ class MistralClient:
             payload = response.json()
 
             return str(payload["choices"][0]["message"]["content"]).strip()
+        except httpx.HTTPStatusError as exc:
+            raise HTTPException(
+                status_code=500,
+                detail=_provider_error_detail(exc.response),
+            ) from exc
         except (httpx.HTTPError, KeyError, IndexError, TypeError, ValueError) as exc:
             raise HTTPException(status_code=500, detail="Mistral generation failed") from exc
 
@@ -45,3 +50,11 @@ class MistralClient:
             "Authorization": f"Bearer {self.api_key}",
             "Content-Type": "application/json",
         }
+
+
+def _provider_error_detail(response: httpx.Response) -> str:
+    body = response.text.strip().replace("\n", " ")
+    if len(body) > 500:
+        body = f"{body[:500]}..."
+
+    return f"Mistral generation failed: {response.status_code} {body}".strip()
