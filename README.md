@@ -1,43 +1,93 @@
 # Letter Generator
 
-A small React + TypeScript app that guides users through letter inputs, generates drafts with Mistral, and keeps the latest drafts in local storage.
+Agentic V2 letter generator with a React/Vite frontend and a Python FastAPI backend.
 
-## Setup
+The frontend presents one centered conversation-style workspace. The backend owns the
+Mistral API key, in-memory session state, agent questions, memory updates, final
+letter prompting, and server-sent-event streaming.
 
-1. Install dependencies:
+## Structure
 
-```bash
-npm install
-```
+- `frontend/` - React + TypeScript + Vite app
+- `backend/` - FastAPI app with in-memory sessions
+- `Makefile` - shared install, dev, test, and build commands
 
-2. Configure Mistral in a `.env` file at the project root:
+## Environment
 
-```bash
-VITE_MISTRAL_API_KEY=your_mistral_key_here
-VITE_MISTRAL_MODEL=mistral-small-latest
-# Optional base URL override (for Codestral, etc.)
-# VITE_MISTRAL_BASE_URL=https://api.mistral.ai
-```
+Backend env lives in `backend/.env`. Frontend does not store provider API keys.
 
-3. Start the app:
+Create `backend/.env` from the example:
 
 ```bash
-npm run dev
+cp backend/.env.example backend/.env
 ```
 
-## Behavior Notes
+Then set:
 
-- The guided wizard captures letter type, recipient context, purpose, key points, tone, and optional constraints.
-- `Generate letter` creates the first draft from the wizard input.
-- `Try again` is hidden until the first successful generation, then reuses the same input and requests an alternative draft.
-- Generation calls are limited to 3 attempts per day across both `Generate letter` and `Try again`.
-- Generated output can be copied with the `Copy` button.
-- Drafts are persisted in local storage and displayed in the Drafts panel. The storage service trims to the latest 3 drafts, and drafts can be removed from the list.
-- Any generation failure (including missing API key or exhausted quota) surfaces the same user-facing message:
-  `500: Could not generate letter. Try again.`
+```bash
+MISTRAL_API_KEY=your_mistral_key_here
+MISTRAL_MODEL=mistral-small-latest
+MISTRAL_BASE_URL=https://api.mistral.ai
+FRONTEND_ORIGIN=http://localhost:5173
+```
 
-## Scripts
+The frontend calls `http://localhost:8000` by default. If needed, add
+`VITE_API_BASE_URL=http://localhost:8000` to `frontend/.env`.
 
-- `npm run dev` - Run local dev server
-- `npm run test` - Run tests once with Vitest
-- `npm run build` - Type-check and build
+## Prerequisites
+
+- Node.js with `npm`
+- Python 3
+
+## Commands
+
+- `make install` - install frontend and backend dependencies
+- `make dev` - start FastAPI on `http://localhost:8000` and Vite on `http://localhost:5173`
+- `make test` - run frontend and backend tests
+- `make build` - type-check and build the frontend
+
+You can also run services separately:
+
+- `make frontend-dev`
+- `make backend-dev`
+- `make test-frontend`
+- `make test-backend`
+
+## Development
+
+```bash
+make install
+make dev
+```
+
+Open `http://localhost:5173` and use the app:
+
+1. Enter what the letter should achieve.
+2. Answer the agent's one-question-at-a-time prompts.
+3. Generate the streamed letter.
+4. Use `Try again` for an alternate streamed version.
+5. Use `Copy` once generation has finished.
+
+## Validation
+
+Before shipping changes, run:
+
+```bash
+make test
+make build
+```
+
+Implementation verification from this Codex environment:
+
+- `make test` could not complete because `npm` is not available on PATH.
+- `make build` could not complete because `npm` is not available on PATH.
+- `uv run --with-requirements requirements.txt pytest` from `backend/` passed with 16 tests.
+
+Manual validation:
+
+```bash
+make dev
+```
+
+Then verify that you can start a session, answer one or more questions, stream a
+letter, try again for an alternate version, and copy the final text.
